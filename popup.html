@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sahibinden Konum Filtresi</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📍 Konum Filtresi</h1>
+            <p class="subtitle">Görmek istemediğiniz konumları ekleyin</p>
+        </header>
+
+        <div class="toggle-section">
+            <label class="toggle">
+                <input type="checkbox" id="filterEnabled" checked>
+                <span class="toggle-slider"></span>
+                <span class="toggle-label">Filtre Aktif</span>
+            </label>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="locationInput" placeholder="Konum girin (örn: İstanbul)">
+            <button id="addBtn" class="btn-add">+ Ekle</button>
+        </div>
+
+        <div class="list-section">
+            <h2>Hariç Tutulan Konumlar</h2>
+            <ul id="locationList" class="location-list">
+                <!-- Locations will be added here -->
+            </ul>
+            <p id="emptyMessage" class="empty-message">Henüz konum eklenmedi</p>
+        </div>
+
+        <div class="actions">
+            <button id="clearAllBtn" class="btn-clear">Tümünü Temizle</button>
+        </div>
+
+        <footer>
+            <p>Sahibinden.com sayfasını yenileyin</p>
+        </footer>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>
