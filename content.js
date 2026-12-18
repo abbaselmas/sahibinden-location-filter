@@ -106,7 +106,9 @@
             rankVisibleResults();
             updateFilterBadge();
         } finally {
-            isUpdatingDOM = false;
+            setTimeout(function() {
+                isUpdatingDOM = false;
+            }, 0);
         }
     }
 
@@ -207,6 +209,9 @@
         rows.forEach(function(row, idx) {
             if (row.classList.contains('sahibinden-filter-hidden')) return;
             if (row.classList.contains('nativeAd') || row.classList.contains('searchResultsPromoSuper')) return;
+            if (row.hidden || row.offsetParent === null) return;
+            const style = window.getComputedStyle(row);
+            if (style.display === 'none' || style.visibility === 'hidden') return;
 
             const extracted = extractRowCriteria(row, cols, rankingApi);
             const hasAny = extracted.values.price !== null || extracted.values.km !== null || extracted.values.year !== null;
@@ -309,11 +314,28 @@
             let shouldFilter = false;
             
             mutations.forEach(function(mutation) {
+                if (mutation.type === 'attributes') {
+                    const target = mutation.target;
+                    if (target && target.matches && target.matches('tr.searchResultsItem, tbody.searchResultsRowClass tr, .classified-list-item')) {
+                        shouldFilter = true;
+                    }
+                    return;
+                }
+
                 mutation.addedNodes.forEach(function(node) {
                     if (node.nodeType !== 1) return;
                     if (node.id === 'sahibinden-filter-badge') return;
                     if (node.classList && node.classList.contains('sahibinden-mcda-badge')) return;
                     shouldFilter = true;
+                });
+
+                mutation.removedNodes.forEach(function(node) {
+                    if (node.nodeType !== 1) return;
+                    if (node.id === 'sahibinden-filter-badge') return;
+                    if (node.classList && node.classList.contains('sahibinden-mcda-badge')) return;
+                    if (node.matches && node.matches('tr.searchResultsItem, tbody.searchResultsRowClass tr, .classified-list-item')) {
+                        shouldFilter = true;
+                    }
                 });
             });
 
@@ -329,7 +351,9 @@
         if (targetNode) {
             observer.observe(targetNode, {
                 childList: true,
-                subtree: true
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['style', 'class', 'hidden']
             });
         }
     }
