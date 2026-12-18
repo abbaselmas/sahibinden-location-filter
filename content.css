@@ -85,3 +85,61 @@ tr.sahibinden-mcda-top2 {
 tr.sahibinden-mcda-top3 {
     background-color: rgba(176, 96, 0, 0.04) !important;
 }
+
+/* Sidebar Category Exclude Button */
+li.sahibinden-cat-item {
+    position: relative !important;
+    padding-right: 24px !important;
+}
+
+li.sahibinden-cat-excluded > a,
+li.sahibinden-cat-excluded > div > a {
+    text-decoration: line-through !important;
+    opacity: 0.45 !important;
+    color: #888 !important;
+}
+
+.sahibinden-cat-exclude-btn {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid #d9d9d9;
+    border-radius: 50%;
+    background: #fff;
+    color: #999;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    cursor: pointer;
+    opacity: 0.65;
+    transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+    z-index: 2;
+}
+
+li.sahibinden-cat-item:hover .sahibinden-cat-exclude-btn {
+    opacity: 1;
+}
+
+.sahibinden-cat-exclude-btn:hover {
+    background: #ff5252;
+    border-color: #ff5252;
+    color: #fff;
+}
+
+.sahibinden-cat-exclude-btn.is-excluded {
+    opacity: 1;
+    background: #e6f4ea;
+    border-color: #34a853;
+    color: #137333;
+    font-size: 11px;
+}
+
+.sahibinden-cat-exclude-btn.is-excluded:hover {
+    background: #34a853;
+    color: #fff;
+}

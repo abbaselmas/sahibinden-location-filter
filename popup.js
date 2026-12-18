@@ -7,12 +7,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const emptyMessage = document.getElementById('emptyMessage');
     const clearAllBtn = document.getElementById('clearAllBtn');
     const filterEnabledToggle = document.getElementById('filterEnabled');
+    const categoryList = document.getElementById('categoryList');
+    const emptyCategoryMessage = document.getElementById('emptyCategoryMessage');
+    const clearCategoriesBtn = document.getElementById('clearCategoriesBtn');
 
     // Tab & Ranking elements
     const tabBtns = document.querySelectorAll('.tab-btn');
     const tabPanels = document.querySelectorAll('.tab-panel');
     const rankingEnabledToggle = document.getElementById('rankingEnabled');
     const highlightTop3Toggle = document.getElementById('highlightTop3');
+    const sortByScoreToggle = document.getElementById('sortByScore');
     const weightPriceInput = document.getElementById('weightPrice');
     const weightKmInput = document.getElementById('weightKm');
     const weightYearInput = document.getElementById('weightYear');
@@ -29,16 +33,19 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     let excludedLocations = [];
+    let excludedCategories = [];
 
     // Load saved settings
     function loadSettings() {
         chrome.storage.sync.get(
-            ['excludedLocations', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'highlightTop3'],
+            ['excludedLocations', 'excludedCategories', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'highlightTop3', 'sortByScore'],
             function(result) {
                 excludedLocations = result.excludedLocations || [];
+                excludedCategories = result.excludedCategories || [];
                 filterEnabledToggle.checked = result.filterEnabled !== false;
                 rankingEnabledToggle.checked = result.rankingEnabled !== false;
                 highlightTop3Toggle.checked = result.highlightTop3 !== false;
+                sortByScoreToggle.checked = result.sortByScore === true;
 
                 const w = result.rankingWeights || PRESETS.balanced;
                 weightPriceInput.value = w.price !== undefined ? w.price : 40;
@@ -47,8 +54,50 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 updateWeightPercentages();
                 renderLocations();
+                renderCategories();
             }
         );
+    }
+
+    function saveCategories() {
+        chrome.storage.sync.set({ excludedCategories: excludedCategories }, function() {
+            renderCategories();
+        });
+    }
+
+    function renderCategories() {
+        categoryList.innerHTML = '';
+
+        if (excludedCategories.length === 0) {
+            emptyCategoryMessage.style.display = 'block';
+            clearCategoriesBtn.style.display = 'none';
+        } else {
+            emptyCategoryMessage.style.display = 'none';
+            clearCategoriesBtn.style.display = 'inline-block';
+
+            excludedCategories.forEach(function(item, index) {
+                const name = typeof item === 'string' ? item : item.name;
+                const li = document.createElement('li');
+                li.className = 'location-item';
+
+                const span = document.createElement('span');
+                span.className = 'location-name';
+                span.textContent = name;
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-delete';
+                deleteBtn.textContent = '×';
+                deleteBtn.title = 'Kaldır';
+                deleteBtn.addEventListener('click', function() {
+                    excludedCategories.splice(index, 1);
+                    saveCategories();
+                });
+
+                li.appendChild(span);
+                li.appendChild(deleteBtn);
+                categoryList.appendChild(li);
+            });
+        }
     }
 
     function updateWeightPercentages() {
@@ -78,6 +127,7 @@ document.addEventListener('DOMContentLoaded', function() {
         chrome.storage.sync.set({
             rankingEnabled: rankingEnabledToggle.checked,
             highlightTop3: highlightTop3Toggle.checked,
+            sortByScore: sortByScoreToggle.checked,
             rankingWeights: weights
         });
     }
@@ -103,7 +153,7 @@ document.addEventListener('DOMContentLoaded', function() {
             clearAllBtn.style.display = 'none';
         } else {
             emptyMessage.style.display = 'none';
-            clearAllBtn.style.display = 'block';
+            clearAllBtn.style.display = 'inline-block';
 
             excludedLocations.forEach(function(location, index) {
                 const li = document.createElement('li');
@@ -186,6 +236,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     clearAllBtn.addEventListener('click', clearAllLocations);
 
+    clearCategoriesBtn.addEventListener('click', function() {
+        excludedCategories = [];
+        saveCategories();
+    });
+
     filterEnabledToggle.addEventListener('change', saveFilterEnabled);
 
     // Tab switching
@@ -202,6 +257,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Ranking listeners
     rankingEnabledToggle.addEventListener('change', saveRankingSettings);
     highlightTop3Toggle.addEventListener('change', saveRankingSettings);
+    sortByScoreToggle.addEventListener('change', saveRankingSettings);
 
     [weightPriceInput, weightKmInput, weightYearInput].forEach(function(slider) {
         slider.addEventListener('input', saveRankingSettings);
