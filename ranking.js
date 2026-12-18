@@ -10,10 +10,50 @@
         year: 25
     };
 
+    const DEFAULT_REAL_ESTATE_WEIGHTS = {
+        price: 40,
+        area: 30,
+        rooms: 20,
+        listingDate: 10
+    };
+
     const CRITERIA_META = {
         price: { label: 'Fiyat', direction: 'min' },
         km: { label: 'KM', direction: 'min' },
         year: { label: 'Yıl', direction: 'max' }
+    };
+
+    const REAL_ESTATE_CRITERIA_META = {
+        price: { label: 'Fiyat', direction: 'min' },
+        area: { label: 'm²', direction: 'max' },
+        rooms: { label: 'Oda', direction: 'max' },
+        listingDate: { label: 'Tarih', direction: 'max' }
+    };
+
+    const PROFILES = {
+        vehicle: {
+            criteria: CRITERIA_META,
+            defaultWeights: DEFAULT_WEIGHTS
+        },
+        realEstate: {
+            criteria: REAL_ESTATE_CRITERIA_META,
+            defaultWeights: DEFAULT_REAL_ESTATE_WEIGHTS
+        }
+    };
+
+    const TURKISH_MONTHS = {
+        'ocak': 0,
+        'şubat': 1, 'subat': 1,
+        'mart': 2,
+        'nisan': 3,
+        'mayıs': 4, 'mayis': 4,
+        'haziran': 5,
+        'temmuz': 6,
+        'ağustos': 7, 'agustos': 7,
+        'eylül': 8, 'eylul': 8,
+        'ekim': 9,
+        'kasım': 10, 'kasim': 10,
+        'aralık': 11, 'aralik': 11
     };
 
     /**
@@ -55,7 +95,6 @@
     function parseYear(text) {
         if (!text) return null;
         const trimmed = String(text).trim();
-        // Year on sahibinden is a plain 4-digit number without thousand separators
         const match = trimmed.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
         if (!match) return null;
         const year = Number(match[1]);
@@ -73,6 +112,87 @@
         const value = parseTurkishNumber(trimmed);
         if (value === null || value < 0 || value > 5000000) return null;
         return value;
+    }
+
+    /**
+     * Parse real estate area in m² (e.g. "125", "1.200", "95 m²" -> 125, 1200, 95).
+     */
+    function parseArea(text) {
+        if (text === null || text === undefined) return null;
+        const trimmed = String(text).trim();
+        if (!trimmed) return null;
+        const value = parseTurkishNumber(trimmed);
+        if (value === null || value <= 0 || value > 10000000) return null;
+        return value;
+    }
+
+    /**
+     * Parse Turkish room count (e.g. "3+1" -> 4, "3.5+1" -> 4.5, "Stüdyo (1+0)" -> 1, "10 ve üzeri" -> 10).
+     */
+    function parseRooms(text) {
+        if (!text) return null;
+        const lower = String(text).trim().toLocaleLowerCase('tr-TR');
+        if (!lower || lower === '-') return null;
+
+        // Match "X+Y" pattern (e.g. "3+1", "3.5+1", "3,5+1", "1+0")
+        const plusMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*\+\s*(\d+(?:[.,]\d+)?)/);
+        if (plusMatch) {
+            const a = Number(plusMatch[1].replace(',', '.'));
+            const b = Number(plusMatch[2].replace(',', '.'));
+            if (Number.isFinite(a) && Number.isFinite(b)) {
+                return a + b;
+            }
+        }
+
+        if (lower.includes('stüdyo') || lower.includes('studyo')) {
+            return 1;
+        }
+
+        if (lower.includes('üzeri') || lower.includes('uzeri') || /\d+\s*\+$/.test(lower)) {
+            const num = parseTurkishNumber(lower);
+            return num !== null && num > 0 ? num : null;
+        }
+
+        const plain = lower.match(/^(\d+(?:[.,]\d+)?)$/);
+        if (plain) {
+            const val = Number(plain[1].replace(',', '.'));
+            return Number.isFinite(val) && val > 0 ? val : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Parse Sahibinden Turkish listing date into UTC epoch day number (higher = newer).
+     * Handles "18 Aralık 2026", "05 Şubat\n2026", "Bugün", "Dün".
+     */
+    function parseTurkishDate(text) {
+        if (!text) return null;
+        const cleaned = String(text).replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
+        if (!cleaned) return null;
+
+        const now = new Date();
+        const todayDay = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+
+        if (cleaned.includes('bugün') || cleaned.includes('bugun')) {
+            return todayDay;
+        }
+        if (cleaned.includes('dün') || cleaned.includes('dun')) {
+            return todayDay - 1;
+        }
+
+        const match = cleaned.match(/(\d{1,2})\s+([a-zçğıöşü]+)\s+(\d{4})/);
+        if (!match) return null;
+
+        const day = Number(match[1]);
+        const month = TURKISH_MONTHS[match[2]];
+        const year = Number(match[3]);
+
+        if (month === undefined || !Number.isFinite(day) || !Number.isFinite(year)) {
+            return null;
+        }
+
+        return Math.floor(Date.UTC(year, month, day) / 86400000);
     }
 
     /**
@@ -107,17 +227,19 @@
     /**
      * Compute Min-Max Normalized TOPSIS scores for a list of items.
      *
-     * @param {Array<{id: any, values: {price?: number|null, km?: number|null, year?: number|null}}>} items
+     * @param {Array<{id: any, values: Object}>} items
      * @param {Object} weights - e.g. { price: 40, km: 35, year: 25 }
+     * @param {Object} [criteriaMeta] - optional criteria definitions; defaults to vehicle CRITERIA_META
      * @returns {Map<any, {score: number, rank: number, breakdown: Object}>}
      */
-    function computeTopsisScores(items, weights) {
+    function computeTopsisScores(items, weights, criteriaMeta) {
         const results = new Map();
         if (!Array.isArray(items) || items.length === 0) {
             return results;
         }
 
-        const candidateKeys = Object.keys(CRITERIA_META);
+        const meta = criteriaMeta || CRITERIA_META;
+        const candidateKeys = Object.keys(meta);
 
         // Determine which criteria have at least 2 valid values and non-zero weight
         const activeKeys = candidateKeys.filter(function (key) {
@@ -169,7 +291,6 @@
         });
 
         if (varyingKeys.length === 0) {
-            // All items are identical on all active criteria -> neutral 50
             validItems.forEach(function (item) {
                 const breakdown = {};
                 activeKeys.forEach(function (key) {
@@ -182,8 +303,6 @@
 
         const normWeights = normalizeWeights(weights, varyingKeys);
 
-        // Compute Min-Max normalized utility z_ij in [0, 1] (1 = best, 0 = worst)
-        // and TOPSIS distances D+ (to ideal best) and D- (to ideal worst)
         const scored = validItems.map(function (item) {
             let distBestSq = 0;
             let distWorstSq = 0;
@@ -192,7 +311,7 @@
             varyingKeys.forEach(function (key) {
                 const raw = item.values[key];
                 const b = bounds[key];
-                const direction = CRITERIA_META[key].direction;
+                const direction = meta[key].direction;
 
                 const z = direction === 'min'
                     ? (b.max - raw) / b.span
@@ -201,14 +320,12 @@
                 const w = normWeights[key];
                 const v = w * z;
 
-                // Ideal best is w * 1 = w; ideal worst is w * 0 = 0
                 distBestSq += (w - v) * (w - v);
                 distWorstSq += v * v;
 
                 breakdown[key] = Math.round(z * 100);
             });
 
-            // Include non-varying active criteria in breakdown as 100 (tied for best)
             activeKeys.forEach(function (key) {
                 if (breakdown[key] === undefined) {
                     breakdown[key] = 100;
@@ -229,7 +346,6 @@
             };
         });
 
-        // Sort descending by rawCloseness to assign ranks (1 = best)
         const ranked = scored.slice().sort(function (a, b) {
             return b.rawCloseness - a.rawCloseness;
         });
@@ -247,11 +363,17 @@
 
     const api = {
         DEFAULT_WEIGHTS: DEFAULT_WEIGHTS,
+        DEFAULT_REAL_ESTATE_WEIGHTS: DEFAULT_REAL_ESTATE_WEIGHTS,
         CRITERIA_META: CRITERIA_META,
+        REAL_ESTATE_CRITERIA_META: REAL_ESTATE_CRITERIA_META,
+        PROFILES: PROFILES,
         parseTurkishNumber: parseTurkishNumber,
         parsePrice: parsePrice,
         parseYear: parseYear,
         parseKm: parseKm,
+        parseArea: parseArea,
+        parseRooms: parseRooms,
+        parseTurkishDate: parseTurkishDate,
         normalizeWeights: normalizeWeights,
         computeTopsisScores: computeTopsisScores
     };

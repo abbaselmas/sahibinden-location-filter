@@ -81,36 +81,83 @@
             </div>
 
             <div class="list-section weights-card">
-                <h2>Kriter Ağırlıkları</h2>
-                <div class="presets">
-                    <button type="button" class="preset-btn" data-preset="balanced">Dengeli</button>
-                    <button type="button" class="preset-btn" data-preset="budget">Ekonomik</button>
-                    <button type="button" class="preset-btn" data-preset="lowkm">Düşük KM</button>
-                    <button type="button" class="preset-btn" data-preset="newyear">Yeni Model</button>
+                <div class="mode-switcher">
+                    <button type="button" class="mode-btn active" data-mode="vehicleWeightsPanel">🚗 Vasıta</button>
+                    <button type="button" class="mode-btn" data-mode="realEstateWeightsPanel">🏠 Emlak</button>
                 </div>
 
-                <div class="weight-row">
-                    <div class="weight-header">
-                        <span>💰 Fiyat <small>(Düşük iyi)</small></span>
-                        <span id="pricePct" class="weight-pct">40%</span>
+                <div id="vehicleWeightsPanel" class="mode-panel active">
+                    <div class="presets">
+                        <button type="button" class="preset-btn" data-preset="balanced">Dengeli</button>
+                        <button type="button" class="preset-btn" data-preset="budget">Ekonomik</button>
+                        <button type="button" class="preset-btn" data-preset="lowkm">Düşük KM</button>
+                        <button type="button" class="preset-btn" data-preset="newyear">Yeni Model</button>
                     </div>
-                    <input type="range" id="weightPrice" min="0" max="100" value="40">
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>💰 Fiyat <small>(Düşük iyi)</small></span>
+                            <span id="pricePct" class="weight-pct">40%</span>
+                        </div>
+                        <input type="range" id="weightPrice" min="0" max="100" value="40">
+                    </div>
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>🛣️ Kilometre <small>(Düşük iyi)</small></span>
+                            <span id="kmPct" class="weight-pct">35%</span>
+                        </div>
+                        <input type="range" id="weightKm" min="0" max="100" value="35">
+                    </div>
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>📅 Model Yılı <small>(Yeni iyi)</small></span>
+                            <span id="yearPct" class="weight-pct">25%</span>
+                        </div>
+                        <input type="range" id="weightYear" min="0" max="100" value="25">
+                    </div>
                 </div>
 
-                <div class="weight-row">
-                    <div class="weight-header">
-                        <span>🛣️ Kilometre <small>(Düşük iyi)</small></span>
-                        <span id="kmPct" class="weight-pct">35%</span>
+                <div id="realEstateWeightsPanel" class="mode-panel">
+                    <div class="presets">
+                        <button type="button" class="re-preset-btn preset-btn" data-re-preset="balanced">Dengeli</button>
+                        <button type="button" class="re-preset-btn preset-btn" data-re-preset="budget">Ekonomik</button>
+                        <button type="button" class="re-preset-btn preset-btn" data-re-preset="spacious">Geniş Ev</button>
+                        <button type="button" class="re-preset-btn preset-btn" data-re-preset="fresh">Yeni İlan</button>
                     </div>
-                    <input type="range" id="weightKm" min="0" max="100" value="35">
-                </div>
 
-                <div class="weight-row">
-                    <div class="weight-header">
-                        <span>📅 Model Yılı <small>(Yeni iyi)</small></span>
-                        <span id="yearPct" class="weight-pct">25%</span>
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>💰 Fiyat <small>(Düşük iyi)</small></span>
+                            <span id="rePricePct" class="weight-pct">40%</span>
+                        </div>
+                        <input type="range" id="reWeightPrice" min="0" max="100" value="40">
                     </div>
-                    <input type="range" id="weightYear" min="0" max="100" value="25">
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>📐 m² Brüt <small>(Büyük iyi)</small></span>
+                            <span id="reAreaPct" class="weight-pct">30%</span>
+                        </div>
+                        <input type="range" id="reWeightArea" min="0" max="100" value="30">
+                    </div>
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>🚪 Oda Sayısı <small>(Çok iyi)</small></span>
+                            <span id="reRoomsPct" class="weight-pct">20%</span>
+                        </div>
+                        <input type="range" id="reWeightRooms" min="0" max="100" value="20">
+                    </div>
+
+                    <div class="weight-row">
+                        <div class="weight-header">
+                            <span>📅 İlan Tarihi <small>(Yeni iyi)</small></span>
+                            <span id="reDatePct" class="weight-pct">10%</span>
+                        </div>
+                        <input type="range" id="reWeightDate" min="0" max="100" value="10">
+                    </div>
                 </div>
             </div>
         </div>

@@ -402,3 +402,39 @@ footer p {
 .btn-mini-clear:hover {
     text-decoration: underline;
 }
+
+/* Mode Switcher (Vasıta / Emlak) */
+.mode-switcher {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.mode-btn {
+    flex: 1;
+    padding: 7px 8px;
+    border: 1px solid #e0e0e0;
+    border-radius: 7px;
+    background: #f8f9fa;
+    color: #555;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.mode-btn.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    border-color: transparent;
+}
+
+.mode-panel {
+    display: none;
+}
+
+.mode-panel.active {
+    display: block;
+}

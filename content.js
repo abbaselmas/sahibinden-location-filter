@@ -11,7 +11,9 @@
     let rankingEnabled = true;
     let highlightTop3 = true;
     let sortByScore = false;
+    let currentPageMode = 'vehicle';
     let rankingWeights = Object.assign({}, window.SahibindenRanking ? window.SahibindenRanking.DEFAULT_WEIGHTS : { price: 40, km: 35, year: 25 });
+    let realEstateWeights = Object.assign({}, window.SahibindenRanking ? window.SahibindenRanking.DEFAULT_REAL_ESTATE_WEIGHTS : { price: 40, area: 30, rooms: 20, listingDate: 10 });
     let isUpdatingDOM = false;
 
     function normalizeTr(str) {
@@ -21,7 +23,7 @@
     // Load settings from storage
     function loadSettings() {
         chrome.storage.sync.get(
-            ['excludedLocations', 'excludedCategories', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'highlightTop3', 'sortByScore'],
+            ['excludedLocations', 'excludedCategories', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'realEstateWeights', 'highlightTop3', 'sortByScore'],
             function(result) {
                 excludedLocations = result.excludedLocations || [];
                 excludedCategories = result.excludedCategories || [];
@@ -31,6 +33,9 @@
                 sortByScore = result.sortByScore === true; // Default to false
                 if (result.rankingWeights) {
                     rankingWeights = result.rankingWeights;
+                }
+                if (result.realEstateWeights) {
+                    realEstateWeights = result.realEstateWeights;
                 }
                 filterResults();
             }
@@ -54,6 +59,9 @@
             }
             if (changes.rankingWeights) {
                 rankingWeights = changes.rankingWeights.newValue || rankingWeights;
+            }
+            if (changes.realEstateWeights) {
+                realEstateWeights = changes.realEstateWeights.newValue || realEstateWeights;
             }
             if (changes.highlightTop3 !== undefined) {
                 highlightTop3 = changes.highlightTop3.newValue;
@@ -273,38 +281,102 @@
         }
     }
 
-    // Detect column indices from table header (e.g. Yıl, KM, Fiyat)
+    // Detect column indices from table header (both Vasıta and Emlak columns)
     function detectTableColumns() {
-        const cols = { year: -1, km: -1, price: -1 };
+        const cols = { year: -1, km: -1, price: -1, area: -1, rooms: -1, listingDate: -1 };
         const headerCells = document.querySelectorAll('#searchResultsTable thead td, #searchResultsTable thead th, .searchResultsTable thead td, .searchResultsTable thead th, tr.searchResultsHeader td, tr.searchResultsHeader th');
 
         headerCells.forEach(function(cell, idx) {
-            const text = cell.textContent.trim().toLocaleLowerCase('tr-TR');
+            const text = cell.textContent.replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
             if (text === 'yıl' || text === 'model yılı') {
                 cols.year = idx;
             } else if (text === 'km' || text === 'kilometre') {
                 cols.km = idx;
             } else if (text === 'fiyat') {
                 cols.price = idx;
+            } else if (text.includes('m²') || text.includes('m2') || text.includes('brüt')) {
+                if (cols.area === -1) cols.area = idx;
+            } else if (text.includes('oda')) {
+                cols.rooms = idx;
+            } else if (text.includes('ilan tarihi') || text === 'tarih') {
+                cols.listingDate = idx;
             }
         });
 
         return cols;
     }
 
-    // Extract { price, km, year } from a single listing row
-    function extractRowCriteria(row, cols, rankingApi) {
-        const values = { price: null, km: null, year: null };
+    // Detect whether the current page is Real Estate (Emlak) or Vehicle (Vasıta)
+    function detectPageMode(cols) {
+        if (cols.area >= 0 || cols.rooms >= 0) {
+            return 'realEstate';
+        }
+        if (cols.km >= 0 || cols.year >= 0) {
+            return 'vehicle';
+        }
 
-        // 1. Price
+        const path = location.pathname.toLowerCase();
+        if (/^\/(emlak|konut|satilik|kiralik|gunluk-kiralik|devren|isyeri|arsa|bina|turistik-tesis|daire|villa|rezidans|mustakil-ev)(\/|-|$)/.test(path)) {
+            return 'realEstate';
+        }
+        return 'vehicle';
+    }
+
+    // Extract criteria values from a single listing row based on detected page mode
+    function extractRowCriteria(row, cols, rankingApi, mode) {
+        // 1. Price (common to all modes)
         const priceEl = (cols.price >= 0 && row.cells && row.cells[cols.price])
             ? row.cells[cols.price]
             : row.querySelector('td.searchResultsPriceValue, .classified-price-container, [class*="PriceValue"]');
-        if (priceEl) {
-            values.price = rankingApi.parsePrice(priceEl.textContent);
+        const price = priceEl ? rankingApi.parsePrice(priceEl.textContent) : null;
+
+        if (mode === 'realEstate') {
+            const values = { price: price, area: null, rooms: null, listingDate: null };
+
+            if (cols.area >= 0 && row.cells && row.cells[cols.area]) {
+                values.area = rankingApi.parseArea(row.cells[cols.area].textContent);
+            }
+            if (cols.rooms >= 0 && row.cells && row.cells[cols.rooms]) {
+                values.rooms = rankingApi.parseRooms(row.cells[cols.rooms].textContent);
+            }
+
+            const dateEl = (cols.listingDate >= 0 && row.cells && row.cells[cols.listingDate])
+                ? row.cells[cols.listingDate]
+                : row.querySelector('td.searchResultsDateValue');
+            if (dateEl) {
+                values.listingDate = rankingApi.parseTurkishDate(dateEl.textContent);
+            }
+
+            // Heuristic fallback on attribute cells if header columns weren't matched
+            if (values.area === null || values.rooms === null) {
+                const attrCells = row.querySelectorAll('td.searchResultsAttributeValue');
+                attrCells.forEach(function(cell) {
+                    const text = cell.textContent.trim();
+                    if (!text) return;
+
+                    if (values.rooms === null && (/\d+\s*\+\s*\d+/.test(text) || /stüdyo|studyo/i.test(text))) {
+                        const r = rankingApi.parseRooms(text);
+                        if (r !== null) {
+                            values.rooms = r;
+                            return;
+                        }
+                    }
+
+                    if (values.area === null && /^\d{1,3}(\.\d{3})*$/.test(text)) {
+                        const a = rankingApi.parseArea(text);
+                        if (a !== null) {
+                            values.area = a;
+                        }
+                    }
+                });
+            }
+
+            return { values: values, priceEl: priceEl };
         }
 
-        // 2. Year & KM from header-detected columns if available
+        // Default: Vehicle mode
+        const values = { price: price, km: null, year: null };
+
         if (cols.year >= 0 && row.cells && row.cells[cols.year]) {
             values.year = rankingApi.parseYear(row.cells[cols.year].textContent);
         }
@@ -312,7 +384,6 @@
             values.km = rankingApi.parseKm(row.cells[cols.km].textContent);
         }
 
-        // 3. Heuristic fallback on attribute cells when header columns weren't detected
         if (values.year === null || values.km === null) {
             const attrCells = row.querySelectorAll('td.searchResultsAttributeValue, td.searchResultsTagAttributeValue');
             attrCells.forEach(function(cell) {
@@ -458,13 +529,20 @@
         }
 
         const cols = detectTableColumns();
+        currentPageMode = detectPageMode(cols);
+        const profile = (rankingApi.PROFILES && rankingApi.PROFILES[currentPageMode])
+            ? rankingApi.PROFILES[currentPageMode]
+            : { criteria: rankingApi.CRITERIA_META };
+        const activeWeights = currentPageMode === 'realEstate' ? realEstateWeights : rankingWeights;
         const items = [];
 
         rows.forEach(function(row, idx) {
             if (isRowIgnoredOrHidden(row)) return;
 
-            const extracted = extractRowCriteria(row, cols, rankingApi);
-            const hasAny = extracted.values.price !== null || extracted.values.km !== null || extracted.values.year !== null;
+            const extracted = extractRowCriteria(row, cols, rankingApi, currentPageMode);
+            const hasAny = Object.keys(extracted.values).some(function(k) {
+                return extracted.values[k] !== null;
+            });
             if (!hasAny) return;
 
             items.push({
@@ -480,7 +558,7 @@
             return;
         }
 
-        const scores = rankingApi.computeTopsisScores(items, rankingWeights);
+        const scores = rankingApi.computeTopsisScores(items, activeWeights, profile.criteria);
         if (scores.size === 0) {
             applyRowOrder(items, null);
             return;
@@ -517,10 +595,13 @@
             }
 
             const parts = [];
-            if (result.breakdown.price !== undefined) parts.push(`Fiyat: ${result.breakdown.price}/100`);
-            if (result.breakdown.km !== undefined) parts.push(`KM: ${result.breakdown.km}/100`);
-            if (result.breakdown.year !== undefined) parts.push(`Yıl: ${result.breakdown.year}/100`);
-            badge.title = `Sıra: #${result.rank} | Puan: ${result.score}/100\n${parts.join(' • ')}`;
+            Object.keys(profile.criteria).forEach(function(key) {
+                if (result.breakdown[key] !== undefined) {
+                    parts.push(`${profile.criteria[key].label}: ${result.breakdown[key]}/100`);
+                }
+            });
+            const modeLabel = currentPageMode === 'realEstate' ? 'Emlak' : 'Vasıta';
+            badge.title = `${modeLabel} | Sıra: #${result.rank} | Puan: ${result.score}/100\n${parts.join(' • ')}`;
 
             const targetCell = item.priceEl || item.row.querySelector('td.searchResultsTitleValue');
             if (targetCell) {
@@ -549,7 +630,8 @@
         }
 
         if (rankingEnabled && scoredCount > 0) {
-            parts.push(`⭐ ${scoredCount} puanlandı`);
+            const modeIcon = currentPageMode === 'realEstate' ? '🏠' : '🚗';
+            parts.push(`${modeIcon} ⭐ ${scoredCount} puanlandı`);
         }
 
         if (parts.length > 0) {

@@ -23,7 +23,20 @@ document.addEventListener('DOMContentLoaded', function() {
     const pricePct = document.getElementById('pricePct');
     const kmPct = document.getElementById('kmPct');
     const yearPct = document.getElementById('yearPct');
-    const presetBtns = document.querySelectorAll('.preset-btn');
+    const presetBtns = document.querySelectorAll('.preset-btn[data-preset]');
+
+    // Mode switcher & Real Estate elements
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const modePanels = document.querySelectorAll('.mode-panel');
+    const reWeightPriceInput = document.getElementById('reWeightPrice');
+    const reWeightAreaInput = document.getElementById('reWeightArea');
+    const reWeightRoomsInput = document.getElementById('reWeightRooms');
+    const reWeightDateInput = document.getElementById('reWeightDate');
+    const rePricePct = document.getElementById('rePricePct');
+    const reAreaPct = document.getElementById('reAreaPct');
+    const reRoomsPct = document.getElementById('reRoomsPct');
+    const reDatePct = document.getElementById('reDatePct');
+    const rePresetBtns = document.querySelectorAll('.re-preset-btn[data-re-preset]');
 
     const PRESETS = {
         balanced: { price: 40, km: 35, year: 25 },
@@ -32,13 +45,20 @@ document.addEventListener('DOMContentLoaded', function() {
         newyear: { price: 25, km: 25, year: 50 }
     };
 
+    const RE_PRESETS = {
+        balanced: { price: 40, area: 30, rooms: 20, listingDate: 10 },
+        budget: { price: 60, area: 20, rooms: 15, listingDate: 5 },
+        spacious: { price: 20, area: 45, rooms: 30, listingDate: 5 },
+        fresh: { price: 30, area: 20, rooms: 15, listingDate: 35 }
+    };
+
     let excludedLocations = [];
     let excludedCategories = [];
 
     // Load saved settings
     function loadSettings() {
         chrome.storage.sync.get(
-            ['excludedLocations', 'excludedCategories', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'highlightTop3', 'sortByScore'],
+            ['excludedLocations', 'excludedCategories', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'realEstateWeights', 'highlightTop3', 'sortByScore'],
             function(result) {
                 excludedLocations = result.excludedLocations || [];
                 excludedCategories = result.excludedCategories || [];
@@ -51,6 +71,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 weightPriceInput.value = w.price !== undefined ? w.price : 40;
                 weightKmInput.value = w.km !== undefined ? w.km : 35;
                 weightYearInput.value = w.year !== undefined ? w.year : 25;
+
+                const rw = result.realEstateWeights || RE_PRESETS.balanced;
+                reWeightPriceInput.value = rw.price !== undefined ? rw.price : 40;
+                reWeightAreaInput.value = rw.area !== undefined ? rw.area : 30;
+                reWeightRoomsInput.value = rw.rooms !== undefined ? rw.rooms : 20;
+                reWeightDateInput.value = rw.listingDate !== undefined ? rw.listingDate : 10;
 
                 updateWeightPercentages();
                 renderLocations();
@@ -115,6 +141,24 @@ document.addEventListener('DOMContentLoaded', function() {
             kmPct.textContent = Math.round((k / total) * 100) + '%';
             yearPct.textContent = Math.round((y / total) * 100) + '%';
         }
+
+        const rp = Number(reWeightPriceInput.value) || 0;
+        const ra = Number(reWeightAreaInput.value) || 0;
+        const rr = Number(reWeightRoomsInput.value) || 0;
+        const rd = Number(reWeightDateInput.value) || 0;
+        const reTotal = rp + ra + rr + rd;
+
+        if (reTotal <= 0) {
+            rePricePct.textContent = '25%';
+            reAreaPct.textContent = '25%';
+            reRoomsPct.textContent = '25%';
+            reDatePct.textContent = '25%';
+        } else {
+            rePricePct.textContent = Math.round((rp / reTotal) * 100) + '%';
+            reAreaPct.textContent = Math.round((ra / reTotal) * 100) + '%';
+            reRoomsPct.textContent = Math.round((rr / reTotal) * 100) + '%';
+            reDatePct.textContent = Math.round((rd / reTotal) * 100) + '%';
+        }
     }
 
     function saveRankingSettings() {
@@ -123,12 +167,19 @@ document.addEventListener('DOMContentLoaded', function() {
             km: Number(weightKmInput.value) || 0,
             year: Number(weightYearInput.value) || 0
         };
+        const reWeights = {
+            price: Number(reWeightPriceInput.value) || 0,
+            area: Number(reWeightAreaInput.value) || 0,
+            rooms: Number(reWeightRoomsInput.value) || 0,
+            listingDate: Number(reWeightDateInput.value) || 0
+        };
         updateWeightPercentages();
         chrome.storage.sync.set({
             rankingEnabled: rankingEnabledToggle.checked,
             highlightTop3: highlightTop3Toggle.checked,
             sortByScore: sortByScoreToggle.checked,
-            rankingWeights: weights
+            rankingWeights: weights,
+            realEstateWeights: reWeights
         });
     }
 
@@ -254,12 +305,23 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Mode switching (Vasıta / Emlak)
+    modeBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const targetId = btn.getAttribute('data-mode');
+            modeBtns.forEach(function(b) { b.classList.remove('active'); });
+            modePanels.forEach(function(p) { p.classList.remove('active'); });
+            btn.classList.add('active');
+            document.getElementById(targetId).classList.add('active');
+        });
+    });
+
     // Ranking listeners
     rankingEnabledToggle.addEventListener('change', saveRankingSettings);
     highlightTop3Toggle.addEventListener('change', saveRankingSettings);
     sortByScoreToggle.addEventListener('change', saveRankingSettings);
 
-    [weightPriceInput, weightKmInput, weightYearInput].forEach(function(slider) {
+    [weightPriceInput, weightKmInput, weightYearInput, reWeightPriceInput, reWeightAreaInput, reWeightRoomsInput, reWeightDateInput].forEach(function(slider) {
         slider.addEventListener('input', saveRankingSettings);
     });
 
@@ -270,6 +332,18 @@ document.addEventListener('DOMContentLoaded', function() {
             weightPriceInput.value = preset.price;
             weightKmInput.value = preset.km;
             weightYearInput.value = preset.year;
+            saveRankingSettings();
+        });
+    });
+
+    rePresetBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const preset = RE_PRESETS[btn.getAttribute('data-re-preset')];
+            if (!preset) return;
+            reWeightPriceInput.value = preset.price;
+            reWeightAreaInput.value = preset.area;
+            reWeightRoomsInput.value = preset.rooms;
+            reWeightDateInput.value = preset.listingDate;
             saveRankingSettings();
         });
     });
