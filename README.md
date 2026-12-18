@@ -1,14 +1,15 @@
-# Sahibinden Location Filter 📍
+# Sahibinden Smart Filter 🎯
 
-A Chrome extension that allows you to **exclude specific locations** from sahibinden.com search results. Perfect for filtering out cities or districts you're not interested in!
+A Chrome extension that **excludes unwanted locations** and **ranks listings with Multi-Criteria Decision Analysis (TOPSIS)** on sahibinden.com search results.
 
 ## Features ✨
 
 - **Exclude Locations** - Add cities/districts you want to hide (e.g., İstanbul, Ankara)
-- **Toggle On/Off** - Quickly enable or disable the filter
-- **Visual Badge** - See how many listings are hidden on the current page
+- **TOPSIS Multi-Criteria Ranking** - Automatically scores visible vehicle listings (0–100) by Price, KM, and Model Year without sorting
+- **Customizable Weights & Presets** - Adjust importance sliders or pick presets (`Dengeli`, `Ekonomik`, `Düşük KM`, `Yeni Model`)
+- **Top 3 Highlights & Breakdown** - Highlights the top 3 deals and shows per-criterion scores on hover
 - **Persistent Storage** - Your preferences are saved across browser sessions
-- **Real-time Filtering** - Works with dynamically loaded content
+- **Real-time Updates** - Works with dynamically loaded content
 
 ## Installation 🚀
 
@@ -22,35 +23,23 @@ A Chrome extension that allows you to **exclude specific locations** from sahibi
 ## Usage 🔧
 
 1. Click the extension icon in Chrome toolbar
-2. Type a location you want to exclude (e.g., "İstanbul")
-3. Click **+ Ekle** or press Enter
+2. **📍 Konum** tab: Add locations you want to exclude (e.g., "İstanbul") and toggle the location filter on/off
+3. **📊 Puanlama** tab: Enable **TOPSIS Puanlama**, pick a preset (`Dengeli`, `Ekonomik`, `Düşük KM`, `Yeni Model`), or adjust the sliders for **Fiyat**, **KM**, and **Model Yılı**
 4. Navigate to [sahibinden.com](https://www.sahibinden.com/otomobil)
-5. Listings from excluded locations will be automatically hidden!
-6. A purple badge in the bottom-right corner shows the hidden count
-
-## Screenshots 📸
-
-### Popup Interface
-- Clean, modern UI with Turkish language support
-- Easy to add/remove locations
-- Toggle to enable/disable filtering
-
-### Filtered Results
-- Hidden listings are removed from view
-- Badge shows count of filtered items
+5. Excluded locations are hidden, and every visible listing receives a **0–100 score badge** (`🥇 #1 • 94`, `★ 78`, etc.) next to its price — hover over any badge to see the per-criterion breakdown!
 
 ## How It Works 🛠️
 
-The extension scans the "İl / İlçe" (Province/District) column in sahibinden.com's search results and hides any row that matches your excluded locations. It uses:
-
-- **Content Scripts** - To scan and filter the page content
-- **Chrome Storage API** - To persist your preferences
-- **MutationObserver** - To handle dynamically loaded content
+1. **Location Filtering**: Scans the "İl / İlçe" column in sahibinden.com search results and hides rows matching your excluded locations.
+2. **Multi-Criteria Decision Ranking (Min-Max TOPSIS)**:
+   - Extracts **Price** (lower is better), **KM** (lower is better), and **Model Year** (newer is better) from visible rows.
+   - Normalizes each criterion to `[0, 1]` across visible results and computes each listing's closeness to the ideal best and ideal worst solutions using your weights.
+   - Scores are rendered directly on each row so you can spot the best overall deals without re-sorting.
 
 ## Permissions 📋
 
-- `storage` - To save your excluded locations
-- `*://*.sahibinden.com/*` - To run the filter on sahibinden.com pages
+- `storage` - To save your excluded locations and ranking weights
+- `*://*.sahibinden.com/*` - To run the filter and ranker on sahibinden.com pages
 
 ## Contributing 🤝
 

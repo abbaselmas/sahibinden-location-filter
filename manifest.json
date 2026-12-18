@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Sahibinden Location Filter",
-  "version": "1.0",
-  "description": "Filter out results from specific locations on sahibinden.com",
+  "name": "Sahibinden Smart Filter",
+  "version": "1.1",
+  "description": "Filter out results from specific locations and rank listings with MCDA on sahibinden.com",
   "permissions": ["storage"],
   "host_permissions": ["*://*.sahibinden.com/*"],
   "action": {
@@ -16,7 +16,7 @@
   "content_scripts": [
     {
       "matches": ["*://*.sahibinden.com/*"],
-      "js": ["content.js"],
+      "js": ["ranking.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }

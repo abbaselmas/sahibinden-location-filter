@@ -261,3 +261,110 @@ footer p {
 .list-section::-webkit-scrollbar-thumb:hover {
     background: #aaa;
 }
+
+/* Tabs */
+.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 9px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.tab-btn.active {
+    background: rgba(255, 255, 255, 0.95);
+    color: #5b4b9e;
+    border-color: transparent;
+}
+
+.tab-panel {
+    display: none;
+}
+
+.tab-panel.active {
+    display: block;
+}
+
+.compact-toggle {
+    margin-top: -5px;
+    margin-bottom: 12px;
+}
+
+/* Weights Card */
+.weights-card {
+    max-height: none;
+    overflow: visible;
+    margin-bottom: 8px;
+}
+
+.presets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.preset-btn {
+    padding: 6px 8px;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    background: #f8f9fa;
+    color: #444;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.preset-btn:hover {
+    background: #ede9fe;
+    border-color: #764ba2;
+    color: #5b4b9e;
+}
+
+.weight-row {
+    margin-bottom: 12px;
+}
+
+.weight-row:last-child {
+    margin-bottom: 0;
+}
+
+.weight-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 4px;
+}
+
+.weight-header small {
+    font-weight: 400;
+    color: #777;
+    font-size: 11px;
+}
+
+.weight-pct {
+    color: #667eea;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.weight-row input[type="range"] {
+    width: 100%;
+    accent-color: #667eea;
+    cursor: pointer;
+}

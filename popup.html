@@ -3,43 +3,102 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sahibinden Konum Filtresi</title>
+    <title>Sahibinden Smart Filter</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>📍 Konum Filtresi</h1>
-            <p class="subtitle">Görmek istemediğiniz konumları ekleyin</p>
+            <h1>📍 Sahibinden Asistan</h1>
+            <p class="subtitle">Konum filtrele ve çok kriterli puanla</p>
         </header>
 
-        <div class="toggle-section">
-            <label class="toggle">
-                <input type="checkbox" id="filterEnabled" checked>
-                <span class="toggle-slider"></span>
-                <span class="toggle-label">Filtre Aktif</span>
-            </label>
+        <div class="tabs">
+            <button id="tabLocation" class="tab-btn active" data-tab="locationPanel">📍 Konum</button>
+            <button id="tabRanking" class="tab-btn" data-tab="rankingPanel">📊 Puanlama</button>
         </div>
 
-        <div class="input-section">
-            <input type="text" id="locationInput" placeholder="Konum girin (örn: İstanbul)">
-            <button id="addBtn" class="btn-add">+ Ekle</button>
+        <div id="locationPanel" class="tab-panel active">
+            <div class="toggle-section">
+                <label class="toggle">
+                    <input type="checkbox" id="filterEnabled" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">Konum Filtresi Aktif</span>
+                </label>
+            </div>
+
+            <div class="input-section">
+                <input type="text" id="locationInput" placeholder="Konum girin (örn: İstanbul)">
+                <button id="addBtn" class="btn-add">+ Ekle</button>
+            </div>
+
+            <div class="list-section">
+                <h2>Hariç Tutulan Konumlar</h2>
+                <ul id="locationList" class="location-list">
+                    <!-- Locations will be added here -->
+                </ul>
+                <p id="emptyMessage" class="empty-message">Henüz konum eklenmedi</p>
+            </div>
+
+            <div class="actions">
+                <button id="clearAllBtn" class="btn-clear">Tümünü Temizle</button>
+            </div>
         </div>
 
-        <div class="list-section">
-            <h2>Hariç Tutulan Konumlar</h2>
-            <ul id="locationList" class="location-list">
-                <!-- Locations will be added here -->
-            </ul>
-            <p id="emptyMessage" class="empty-message">Henüz konum eklenmedi</p>
-        </div>
+        <div id="rankingPanel" class="tab-panel">
+            <div class="toggle-section">
+                <label class="toggle">
+                    <input type="checkbox" id="rankingEnabled" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">TOPSIS Puanlama Aktif</span>
+                </label>
+            </div>
 
-        <div class="actions">
-            <button id="clearAllBtn" class="btn-clear">Tümünü Temizle</button>
+            <div class="toggle-section compact-toggle">
+                <label class="toggle">
+                    <input type="checkbox" id="highlightTop3" checked>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">İlk 3 İlanı Vurgula</span>
+                </label>
+            </div>
+
+            <div class="list-section weights-card">
+                <h2>Kriter Ağırlıkları</h2>
+                <div class="presets">
+                    <button type="button" class="preset-btn" data-preset="balanced">Dengeli</button>
+                    <button type="button" class="preset-btn" data-preset="budget">Ekonomik</button>
+                    <button type="button" class="preset-btn" data-preset="lowkm">Düşük KM</button>
+                    <button type="button" class="preset-btn" data-preset="newyear">Yeni Model</button>
+                </div>
+
+                <div class="weight-row">
+                    <div class="weight-header">
+                        <span>💰 Fiyat <small>(Düşük iyi)</small></span>
+                        <span id="pricePct" class="weight-pct">40%</span>
+                    </div>
+                    <input type="range" id="weightPrice" min="0" max="100" value="40">
+                </div>
+
+                <div class="weight-row">
+                    <div class="weight-header">
+                        <span>🛣️ Kilometre <small>(Düşük iyi)</small></span>
+                        <span id="kmPct" class="weight-pct">35%</span>
+                    </div>
+                    <input type="range" id="weightKm" min="0" max="100" value="35">
+                </div>
+
+                <div class="weight-row">
+                    <div class="weight-header">
+                        <span>📅 Model Yılı <small>(Yeni iyi)</small></span>
+                        <span id="yearPct" class="weight-pct">25%</span>
+                    </div>
+                    <input type="range" id="weightYear" min="0" max="100" value="25">
+                </div>
+            </div>
         </div>
 
         <footer>
-            <p>Sahibinden.com sayfasını yenileyin</p>
+            <p>Değişiklikler anında uygulanır</p>
         </footer>
     </div>
 

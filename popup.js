@@ -8,14 +8,77 @@ document.addEventListener('DOMContentLoaded', function() {
     const clearAllBtn = document.getElementById('clearAllBtn');
     const filterEnabledToggle = document.getElementById('filterEnabled');
 
+    // Tab & Ranking elements
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    const rankingEnabledToggle = document.getElementById('rankingEnabled');
+    const highlightTop3Toggle = document.getElementById('highlightTop3');
+    const weightPriceInput = document.getElementById('weightPrice');
+    const weightKmInput = document.getElementById('weightKm');
+    const weightYearInput = document.getElementById('weightYear');
+    const pricePct = document.getElementById('pricePct');
+    const kmPct = document.getElementById('kmPct');
+    const yearPct = document.getElementById('yearPct');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    const PRESETS = {
+        balanced: { price: 40, km: 35, year: 25 },
+        budget: { price: 60, km: 25, year: 15 },
+        lowkm: { price: 25, km: 55, year: 20 },
+        newyear: { price: 25, km: 25, year: 50 }
+    };
+
     let excludedLocations = [];
 
-    // Load saved locations
-    function loadLocations() {
-        chrome.storage.sync.get(['excludedLocations', 'filterEnabled'], function(result) {
-            excludedLocations = result.excludedLocations || [];
-            filterEnabledToggle.checked = result.filterEnabled !== false;
-            renderLocations();
+    // Load saved settings
+    function loadSettings() {
+        chrome.storage.sync.get(
+            ['excludedLocations', 'filterEnabled', 'rankingEnabled', 'rankingWeights', 'highlightTop3'],
+            function(result) {
+                excludedLocations = result.excludedLocations || [];
+                filterEnabledToggle.checked = result.filterEnabled !== false;
+                rankingEnabledToggle.checked = result.rankingEnabled !== false;
+                highlightTop3Toggle.checked = result.highlightTop3 !== false;
+
+                const w = result.rankingWeights || PRESETS.balanced;
+                weightPriceInput.value = w.price !== undefined ? w.price : 40;
+                weightKmInput.value = w.km !== undefined ? w.km : 35;
+                weightYearInput.value = w.year !== undefined ? w.year : 25;
+
+                updateWeightPercentages();
+                renderLocations();
+            }
+        );
+    }
+
+    function updateWeightPercentages() {
+        const p = Number(weightPriceInput.value) || 0;
+        const k = Number(weightKmInput.value) || 0;
+        const y = Number(weightYearInput.value) || 0;
+        const total = p + k + y;
+
+        if (total <= 0) {
+            pricePct.textContent = '33%';
+            kmPct.textContent = '33%';
+            yearPct.textContent = '34%';
+        } else {
+            pricePct.textContent = Math.round((p / total) * 100) + '%';
+            kmPct.textContent = Math.round((k / total) * 100) + '%';
+            yearPct.textContent = Math.round((y / total) * 100) + '%';
+        }
+    }
+
+    function saveRankingSettings() {
+        const weights = {
+            price: Number(weightPriceInput.value) || 0,
+            km: Number(weightKmInput.value) || 0,
+            year: Number(weightYearInput.value) || 0
+        };
+        updateWeightPercentages();
+        chrome.storage.sync.set({
+            rankingEnabled: rankingEnabledToggle.checked,
+            highlightTop3: highlightTop3Toggle.checked,
+            rankingWeights: weights
         });
     }
 
@@ -125,6 +188,36 @@ document.addEventListener('DOMContentLoaded', function() {
 
     filterEnabledToggle.addEventListener('change', saveFilterEnabled);
 
+    // Tab switching
+    tabBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const targetId = btn.getAttribute('data-tab');
+            tabBtns.forEach(function(b) { b.classList.remove('active'); });
+            tabPanels.forEach(function(p) { p.classList.remove('active'); });
+            btn.classList.add('active');
+            document.getElementById(targetId).classList.add('active');
+        });
+    });
+
+    // Ranking listeners
+    rankingEnabledToggle.addEventListener('change', saveRankingSettings);
+    highlightTop3Toggle.addEventListener('change', saveRankingSettings);
+
+    [weightPriceInput, weightKmInput, weightYearInput].forEach(function(slider) {
+        slider.addEventListener('input', saveRankingSettings);
+    });
+
+    presetBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const preset = PRESETS[btn.getAttribute('data-preset')];
+            if (!preset) return;
+            weightPriceInput.value = preset.price;
+            weightKmInput.value = preset.km;
+            weightYearInput.value = preset.year;
+            saveRankingSettings();
+        });
+    });
+
     // Initialize
-    loadLocations();
+    loadSettings();
 });
