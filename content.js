@@ -20,6 +20,19 @@
         return String(str || '').trim().toLocaleLowerCase('tr-TR');
     }
 
+    // Fold Turkish diacritics/I-İ so "Istanbul", "İstanbul", "ISTANBUL" all match
+    function normalizeLocationText(str) {
+        return String(str || '')
+            .trim()
+            .replace(/[İIıi]/g, 'i')
+            .replace(/[Şş]/g, 's')
+            .replace(/[Ğğ]/g, 'g')
+            .replace(/[Üü]/g, 'u')
+            .replace(/[Öö]/g, 'o')
+            .replace(/[Çç]/g, 'c')
+            .toLowerCase();
+    }
+
     // Load settings from storage
     function loadSettings() {
         chrome.storage.sync.get(
@@ -218,18 +231,23 @@
     function filterResults() {
         hiddenCount = 0;
 
+        const cols = detectTableColumns();
+
         // Find all listing rows in the search results
         const rows = document.querySelectorAll('tr.searchResultsItem, tbody.searchResultsRowClass tr');
         
         rows.forEach(function(row) {
             let hideByLocation = false;
-            // Find the location cell - it's usually the "İl / İlçe" column
-            const locationCell = row.querySelector('td.searchResultsLocationValue, td:nth-child(3)');
+            // Prioritize exact location cell first (never combine with td:nth-child in one querySelector)
+            const locationCell = row.querySelector('td.searchResultsLocationValue')
+                || (cols.location >= 0 && row.cells && row.cells[cols.location] ? row.cells[cols.location] : null)
+                || row.querySelector('[class*="LocationValue"], [class*="location"]');
             
             if (locationCell && filterEnabled && excludedLocations.length > 0) {
-                const locationText = normalizeTr(locationCell.textContent);
+                const locationText = normalizeLocationText(locationCell.textContent);
                 hideByLocation = excludedLocations.some(function(excluded) {
-                    return locationText.includes(normalizeTr(excluded));
+                    const target = normalizeLocationText(excluded);
+                    return target && locationText.includes(target);
                 });
             }
 
@@ -249,12 +267,15 @@
         
         cardItems.forEach(function(card) {
             let hideByLocation = false;
-            const locationElement = card.querySelector('.searchResultsLocationValue, .classifiedLocation, [class*="location"]');
+            const locationElement = card.querySelector('.searchResultsLocationValue')
+                || card.querySelector('.classifiedLocation')
+                || card.querySelector('[class*="location"]');
             
             if (locationElement && filterEnabled && excludedLocations.length > 0) {
-                const locationText = normalizeTr(locationElement.textContent);
+                const locationText = normalizeLocationText(locationElement.textContent);
                 hideByLocation = excludedLocations.some(function(excluded) {
-                    return locationText.includes(normalizeTr(excluded));
+                    const target = normalizeLocationText(excluded);
+                    return target && locationText.includes(target);
                 });
             }
 
@@ -283,7 +304,7 @@
 
     // Detect column indices from table header (both Vasıta and Emlak columns)
     function detectTableColumns() {
-        const cols = { year: -1, km: -1, price: -1, area: -1, rooms: -1, listingDate: -1 };
+        const cols = { year: -1, km: -1, price: -1, area: -1, rooms: -1, listingDate: -1, location: -1 };
         const headerCells = document.querySelectorAll('#searchResultsTable thead td, #searchResultsTable thead th, .searchResultsTable thead td, .searchResultsTable thead th, tr.searchResultsHeader td, tr.searchResultsHeader th');
 
         headerCells.forEach(function(cell, idx) {
@@ -300,6 +321,8 @@
                 cols.rooms = idx;
             } else if (text.includes('ilan tarihi') || text === 'tarih') {
                 cols.listingDate = idx;
+            } else if (text.includes('il / ilçe') || text.includes('il/ilçe') || text === 'konum' || text === 'il') {
+                cols.location = idx;
             }
         });
 
